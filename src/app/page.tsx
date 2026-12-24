@@ -1,69 +1,240 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useEffect, useState } from "react";
+import MemberHeader from "../components/MemberHeader";
+import PhotoGrid from "../components/PhotoGrid";
+import FaceScanner from "../components/FaceScanner";
+import PhotoModal from "../components/PhotoModal";
+import { supabase } from "../lib/supabase";
+
+type Service = {
+  id: string;
+  title: string;
+  service_date: string;
+};
+
+type PhotoRow = {
+  id: string;
+  image_path: string;
+};
+
+function formatDate(dateStr: string) {
+  const d = new Date(dateStr);
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+export default function MemberPage() {
+  const [service, setService] = useState<Service | null>(null);
+  const [photos, setPhotos] = useState<PhotoRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<"all" | "mine">("all");
+  const [matches, setMatches] = useState<PhotoRow[] | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [activePhotoUrl, setActivePhotoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function load() {
+      const { data: svc } = await supabase
+        .from("services")
+        .select("id, title, service_date")
+        .eq("published", true)
+        .order("service_date", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (svc) {
+        setService(svc);
+        const { data: ph } = await supabase
+          .from("photos")
+          .select("id, image_path")
+          .eq("service_id", svc.id)
+          .order("created_at", { ascending: true });
+        setPhotos(ph || []);
+      }
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  function openMine() {
+    setTab("mine");
+    if (matches === null) setScanning(true);
+  }
+
+  async function downloadAll(list: PhotoRow[]) {
+    for (const p of list) {
+      try {
+        const res = await fetch(p.image_path);
+        const blob = await res.blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `pneumalife-${p.id}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(a.href);
+      } catch {
+        window.open(p.image_path, "_blank");
+      }
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="min-h-screen bg-[#F7F5F0] pb-16 w-full">
+      <div className="max-w-6xl mx-auto">
+        <MemberHeader
+          title={service?.title || "No service yet"}
+          date={service ? formatDate(service.service_date) : "Check back soon"}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+        <div className="flex gap-3 px-4 sm:px-8 mt-6 max-w-md">
+          <button
+            type="button"
+            onClick={() => setTab("all")}
+            className={`flex-1 py-3 rounded-full font-semibold text-sm transition whitespace-nowrap ${
+              tab === "all"
+                ? "bg-[#0A192F] text-white"
+                : "bg-white text-[#0A192F]"
+            }`}
+          >
+            All photos
+          </button>
+          <button
+            type="button"
+            onClick={openMine}
+            className={`flex-1 py-3 rounded-full font-semibold text-sm transition whitespace-nowrap ${
+              tab === "mine"
+                ? "bg-[#0A192F] text-white"
+                : "bg-white text-[#0A192F]"
+            }`}
+          >
+            Find my photos
+          </button>
+        </div>
+
+        {loading && (
+          <p className="px-4 sm:px-8 mt-6 text-slate-500">Loading photos...</p>
+        )}
+
+        {!loading && !service && (
+          <p className="px-4 sm:px-8 mt-6 text-slate-500">
+            No published service yet. Check back after the media team uploads
+            photos.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+        )}
+
+        {!loading && service && tab === "all" && (
+          <div className="mt-6">
+            <PhotoGrid
+              photos={photos.map((p) => ({ id: p.id, url: p.image_path }))}
+              label="Photo"
+              onTap={(photo) => photo.url && setActivePhotoUrl(photo.url)}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+          </div>
+        )}
+
+        {tab === "mine" && scanning && (
+          <div className="px-4 sm:px-8 max-w-md mt-6">
+            <FaceScanner
+              onDone={async (descriptor) => {
+                if (!service) {
+                  setMatches([]);
+                  setScanning(false);
+                  return;
+                }
+
+                const { data: faces, error } = await supabase
+                  .from("faces")
+                  .select("photo_id, descriptor")
+                  .eq("service_id", service.id);
+
+                if (error || !faces) {
+                  console.error("Face fetch error:", error);
+                  setMatches([]);
+                  setScanning(false);
+                  return;
+                }
+
+                function euclideanDistance(a: number[], b: number[]) {
+                  let sum = 0;
+                  for (let i = 0; i < a.length; i++) {
+                    const diff = a[i] - b[i];
+                    sum += diff * diff;
+                  }
+                  return Math.sqrt(sum);
+                }
+
+                const THRESHOLD = 0.55;
+                const matchedPhotoIds = new Set<string>();
+
+                for (const face of faces) {
+                  const dist = euclideanDistance(
+                    descriptor,
+                    face.descriptor as number[]
+                  );
+                  if (dist < THRESHOLD) {
+                    matchedPhotoIds.add(face.photo_id);
+                  }
+                }
+
+                const matchedPhotos = photos.filter((p) =>
+                  matchedPhotoIds.has(p.id)
+                );
+
+                setMatches(matchedPhotos);
+                setScanning(false);
+              }}
+              onCancel={() => {
+                setScanning(false);
+                setTab("all");
+              }}
+            />
+          </div>
+        )}
+
+        {tab === "mine" && !scanning && matches && (
+          <div className="mt-6 px-4 sm:px-8">
+            <h2 className="text-2xl font-serif mb-4 text-[#0A192F]">
+              We found {matches.length} photos of you
+            </h2>
+            <div className="max-w-2xl">
+              <PhotoGrid
+                photos={matches.map((p) => ({ id: p.id, url: p.image_path }))}
+                label="Your photo"
+                columns={2}
+                onTap={(photo) => photo.url && setActivePhotoUrl(photo.url)}
+              />
+            </div>
+            <div className="flex gap-3 mt-6 max-w-md">
+              <button
+                type="button"
+                onClick={() => downloadAll(matches)}
+                className="flex-[2] bg-[#C49A45] text-[#0A192F] font-semibold py-3.5 rounded-full"
+              >
+                Download all
+              </button>
+              <button
+                type="button"
+                onClick={() => setScanning(true)}
+                className="flex-1 bg-white text-[#0A192F] font-semibold py-3.5 rounded-full"
+              >
+                Scan again
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {activePhotoUrl && (
+        <PhotoModal
+          url={activePhotoUrl}
+          onClose={() => setActivePhotoUrl(null)}
+        />
+      )}
+    </main>
   );
 }
