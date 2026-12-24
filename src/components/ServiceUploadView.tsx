@@ -355,7 +355,7 @@ export default function ServiceUploadView({
         <input
           ref={folderInputRef}
           type="file"
-          // @ts-expect-error webkitdirectory is supported in browsers but not typed
+        
           webkitdirectory=""
           multiple
           className="hidden"

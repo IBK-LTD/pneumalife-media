@@ -1,36 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Pneumalife Media
 
-## Getting Started
+A face-powered church photo gallery. The media team uploads service photos from an admin dashboard, faces are indexed in the browser, and members scan a QR code, take a selfie, and instantly find their photos.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Admin dashboard with simple passcode login
+- Bulk photo upload (files or entire folders) with drag & drop
+- Browser-side face detection using @vladmandic/face-api
+- Member QR page for projector display
+- Selfie-based face search (selfie never leaves the device)
+- Download individual photos or all matches
+- Service management with publish/unpublish
+- Storage cleanup reminder after 21 days
+- Responsive mobile-first UI
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Tech Stack
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Next.js (App Router, TypeScript)
+- Tailwind CSS
+- Supabase (Database + Storage + Row Level Security)
+- @vladmandic/face-api (face detection + 128-dimension face descriptors)
+- Vercel (hosting)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Privacy
 
-## Learn More
+- Member selfies are processed on-device and never uploaded
+- Face descriptors are stored as 128-number vectors, not face images
+- Photos are compressed before upload to keep storage lean
+- Old services can be deleted from admin to free space
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
