@@ -9,4 +9,5 @@
 body {
     background-color: #F1F6F9;
     color: #212A3E;
+    font-family: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
 }
