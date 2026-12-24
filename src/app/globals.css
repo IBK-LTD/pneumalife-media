@@ -1,13 +1,12 @@
 @import "tailwindcss";
-
 :root {
-  --navy: #0a192f;
-  --gold: #c49a45;
-  --cream: #f7f5f0;
-  --cream-dark: #eae6dc;
+    --navy: #212A3E;
+    --accent: #394867;
+    --bg: #F1F6F9;
+    --muted: #9BA4B5;
 }
 
 body {
-  background-color: #f7f5f0;
-  color: #0a192f;
+    background-color: #F1F6F9;
+    color: #212A3E;
 }

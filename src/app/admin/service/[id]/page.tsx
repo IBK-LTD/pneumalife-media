@@ -26,7 +26,7 @@ export default async function ServicePage({
   if (error || !service) {
     return (
       <div className="p-10">
-        <h1 className="text-2xl font-serif text-[#0A192F]">
+        <h1 className="text-2xl font-serif text-[#212A3E]">
           Service not found
         </h1>
         <p className="text-slate-500 mt-2">

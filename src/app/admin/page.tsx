@@ -29,6 +29,18 @@ export default function AdminServicesPage() {
   const [title, setTitle] = useState("Sunday Service");
   const [date, setDate] = useState("");
   const [creating, setCreating] = useState(false);
+  const [retentionDays, setRetentionDays] = useState(21);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("retentionDays");
+    if (saved !== null) setRetentionDays(Number(saved));
+  }, []);
+
+  const oldServices = services.filter((s) => {
+    const created = new Date(s.service_date);
+    const daysOld = (Date.now() - created.getTime()) / (1000 * 60 * 60 * 24);
+    return s.published && daysOld > retentionDays;
+  });
 
   async function loadServices() {
     setLoading(true);
@@ -38,7 +50,7 @@ export default function AdminServicesPage() {
       .order("service_date", { ascending: false });
 
     if (error) {
-    console.error("Failed to load services:", JSON.stringify(error));
+      console.error("Failed to load services:", JSON.stringify(error));
     } else {
       setServices(data || []);
     }
@@ -78,9 +90,38 @@ export default function AdminServicesPage() {
   }
 
   async function deleteService(s: Service) {
-    if (!confirm(`Delete ${s.title}, ${formatDate(s.service_date)} and all its photos?`)) {
+    if (
+      !confirm(
+        `Delete ${s.title}, ${formatDate(s.service_date)} and all its photos?`
+      )
+    ) {
       return;
     }
+
+    const { data: photoRows } = await supabase
+      .from("photos")
+      .select("image_path")
+      .eq("service_id", s.id);
+
+    if (photoRows && photoRows.length) {
+      const marker = "/service-photos/";
+      const paths = photoRows
+        .map((p) => {
+          const idx = p.image_path.indexOf(marker);
+          return idx >= 0 ? p.image_path.slice(idx + marker.length) : null;
+        })
+        .filter((x): x is string => !!x);
+
+      if (paths.length) {
+        const { error: storageError } = await supabase.storage
+          .from("service-photos")
+          .remove(paths);
+        if (storageError) {
+          console.error("Storage delete failed:", storageError);
+        }
+      }
+    }
+
     const { error } = await supabase.from("services").delete().eq("id", s.id);
     if (error) {
       console.error("Delete failed:", error);
@@ -92,15 +133,26 @@ export default function AdminServicesPage() {
 
   return (
     <div className="p-10">
+      {oldServices.length > 0 && (
+        <div className="mb-6 bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl px-5 py-4">
+          <p className="font-semibold mb-1">Storage cleanup reminder</p>
+          <p className="text-sm">
+            {oldServices.length} service
+            {oldServices.length > 1 ? "s are" : " is"} older than{" "}
+            {retentionDays} days. Delete old photos to free up Supabase storage.
+          </p>
+        </div>
+      )}
+
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-4xl font-serif text-[#0A192F]">Services</h1>
+          <h1 className="text-4xl font-bold text-[#212A3E]">Services</h1>
           <p className="text-slate-500 mt-1">Manage photos for each service</p>
         </div>
         <button
           type="button"
           onClick={() => setShowNew((s) => !s)}
-          className="bg-[#0A192F] text-white font-semibold px-6 py-3 rounded-full hover:bg-[#132a4d] transition"
+          className="bg-[#212A3E] text-white font-semibold px-6 py-3 rounded-full hover:bg-[#2d364a] transition"
         >
           + New service
         </button>
@@ -109,14 +161,14 @@ export default function AdminServicesPage() {
       {showNew && (
         <form
           onSubmit={createService}
-          className="bg-white rounded-2xl p-6 mb-8 border border-[#EAE6DC] flex flex-col sm:flex-row gap-4 items-end"
+          className="bg-white rounded-2xl p-6 mb-8 border border-[#9BA4B5]/40 flex flex-col sm:flex-row gap-4 items-end"
         >
           <div className="flex-1">
             <label className="block text-sm font-medium mb-1">Title</label>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full border border-slate-200 rounded-xl px-4 py-2.5"
+              className="w-full border border-[#9BA4B5]/40 rounded-xl px-4 py-2.5"
               placeholder="Sunday Service"
             />
           </div>
@@ -127,13 +179,13 @@ export default function AdminServicesPage() {
               value={date}
               onChange={(e) => setDate(e.target.value)}
               required
-              className="w-full border border-slate-200 rounded-xl px-4 py-2.5"
+              className="w-full border border-[#9BA4B5]/40 rounded-xl px-4 py-2.5"
             />
           </div>
           <button
             type="submit"
             disabled={creating}
-            className="bg-[#C49A45] text-[#0A192F] font-semibold px-6 py-2.5 rounded-full disabled:opacity-50"
+            className="bg-[#394867] text-white font-semibold px-6 py-2.5 rounded-full disabled:opacity-50"
           >
             {creating ? "Creating..." : "Create"}
           </button>
@@ -143,7 +195,7 @@ export default function AdminServicesPage() {
       {loading ? (
         <p className="text-slate-500">Loading services...</p>
       ) : services.length === 0 ? (
-        <div className="bg-white rounded-2xl p-10 text-center border border-[#EAE6DC]">
+        <div className="bg-white rounded-2xl p-10 text-center border border-[#9BA4B5]/40">
           <p className="text-slate-500">
             No services yet. Click <strong>+ New service</strong> to create one.
           </p>
@@ -153,10 +205,10 @@ export default function AdminServicesPage() {
           {services.map((s) => (
             <div
               key={s.id}
-              className="bg-white rounded-2xl px-6 py-5 flex items-center justify-between border border-[#EAE6DC] hover:border-[#C49A45] transition"
+              className="bg-white rounded-2xl px-6 py-5 flex items-center justify-between border border-[#9BA4B5]/40 hover:border-[#394867] transition"
             >
               <Link href={`/admin/service/${s.id}`} className="flex-1">
-                <p className="text-lg font-serif text-[#0A192F]">
+                <p className="text-lg font-bold text-[#212A3E]">
                   {s.title}, {formatDate(s.service_date)}
                 </p>
               </Link>
@@ -166,7 +218,7 @@ export default function AdminServicesPage() {
                   className={`text-xs font-semibold px-3 py-1 rounded-full ${
                     s.published
                       ? "bg-green-100 text-green-700"
-                      : "bg-[#EAE6DC] text-[#0A192F]"
+                      : "bg-[#E2E9EF] text-[#212A3E]"
                   }`}
                 >
                   {s.published ? "Published" : "Draft"}

@@ -19,7 +19,6 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
 
     async function setup() {
       try {
-        // Load face-api ONLY on the client side
         const faceapi = await import("@vladmandic/face-api");
         faceapiRef.current = faceapi;
 
@@ -37,9 +36,13 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
-          await videoRef.current.play();
+          try {
+            await videoRef.current.play();
+          } catch (playErr) {
+            console.warn("Autoplay blocked:", playErr);
+          }
         }
-        setStatus("Position your face and tap Scan");
+        setStatus("Position your face and tap Scan face");
       } catch (err) {
         console.error(err);
         setStatus("Could not load camera or models.");
@@ -54,31 +57,59 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
     };
   }, []);
 
-  async function handleScan() {
+    async function handleScan() {
     const faceapi = faceapiRef.current;
     if (!videoRef.current || !modelsReady || !faceapi) return;
-    setStatus("Scanning...");
-    const detections = await faceapi
-      .detectAllFaces(
-        videoRef.current,
-        new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })
-      )
-      .withFaceLandmarks()
-      .withFaceDescriptors();
 
-    if (!detections.length) {
-      setStatus("No face found. Try better lighting.");
-      return;
+    if (videoRef.current.paused) {
+      try {
+        await videoRef.current.play();
+      } catch (e) {
+        console.warn("Could not start video:", e);
+        setStatus("Tap the camera preview, then tap Scan face.");
+        return;
+      }
     }
 
-    const descriptor = Array.from(detections[0].descriptor);
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    onDone(descriptor);
+    setStatus("Scanning...");
+
+    try {
+      // Race the detection against a 6-second timeout so it never hangs
+      const detectionPromise = faceapi
+        .detectAllFaces(
+          videoRef.current,
+          new faceapi.TinyFaceDetectorOptions({
+            inputSize: 224,
+            scoreThreshold: 0.45,
+          })
+        )
+        .withFaceLandmarks()
+        .withFaceDescriptors();
+
+            const detections = await Promise.race([
+        detectionPromise,
+        new Promise<never>((_, reject: (reason?: unknown) => void) =>
+          setTimeout(() => reject(new Error("timeout")), 6000)
+        ),
+      ]);
+
+      if (!detections.length) {
+        setStatus("No face found. Try better lighting.");
+        return;
+      }
+
+      const descriptor = Array.from(detections[0].descriptor);
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      onDone(descriptor);
+    } catch (err) {
+      console.error("Scan error:", err);
+      setStatus("Scan took too long. Try again.");
+    }
   }
 
   return (
-    <div className="bg-white rounded-2xl p-5 border border-[#EAE6DC]">
-      <p className="font-semibold text-lg text-[#0A192F] mb-3">
+    <div className="bg-white rounded-2xl p-5 border border-[#9BA4B5]/40">
+      <p className="font-semibold text-lg text-[#212A3E] mb-3">
         Find your photos
       </p>
       <p className="text-xs text-slate-500 mb-4">
@@ -88,8 +119,10 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
       <div className="relative rounded-xl overflow-hidden bg-black aspect-square mb-4 max-w-sm mx-auto">
         <video
           ref={videoRef}
+          autoPlay
           playsInline
           muted
+          onClick={() => videoRef.current?.play()}
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 border-2 border-[#C49A45]/60 rounded-xl m-6 pointer-events-none" />
@@ -102,7 +135,7 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
           type="button"
           onClick={handleScan}
           disabled={!modelsReady}
-          className="flex-1 bg-[#C49A45] text-[#0A192F] font-semibold py-3 rounded-full disabled:opacity-50"
+          className="flex-1 bg-[#394867] text-white font-semibold py-3 rounded-full disabled:opacity-50"
         >
           Scan face
         </button>
@@ -112,7 +145,7 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
             streamRef.current?.getTracks().forEach((t) => t.stop());
             onCancel();
           }}
-          className="flex-1 bg-[#EAE6DC] text-[#0A192F] font-semibold py-3 rounded-full"
+          className="flex-1 bg-[#E2E9EF] text-[#212A3E] font-semibold py-3 rounded-full"
         >
           Cancel
         </button>

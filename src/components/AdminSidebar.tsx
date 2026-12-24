@@ -1,9 +1,20 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 
 export default function AdminSidebar() {
+  const pathname = usePathname();
+
+  const links = [
+    { href: "/admin", label: "Services" },
+    { href: "/admin/qr", label: "QR code" },
+    { href: "/admin/settings", label: "Settings" },
+  ];
+
   return (
-    <aside className="w-64 bg-[#0A192F] text-white flex flex-col p-6 shrink-0 h-screen sticky top-0 overflow-hidden">
+    <aside className="w-64 bg-[#212A3E] text-white flex flex-col p-6 shrink-0 h-screen sticky top-0 overflow-hidden">
       <div className="flex flex-col items-start gap-3 mb-10">
         <div className="w-14 h-14 flex items-center justify-center">
           <Image
@@ -21,24 +32,26 @@ export default function AdminSidebar() {
       </div>
 
       <nav className="flex flex-col gap-2">
-        <Link
-          href="/admin"
-          className="bg-[#C49A45] text-[#0A192F] font-semibold px-4 py-3 rounded-xl"
-        >
-          Services
-        </Link>
-        <Link
-          href="/admin/qr"
-          className="text-white/90 hover:bg-white/10 px-4 py-3 rounded-xl transition"
-        >
-          QR code
-        </Link>
-        <Link
-          href="/admin/settings"
-          className="text-white/90 hover:bg-white/10 px-4 py-3 rounded-xl transition"
-        >
-          Settings
-        </Link>
+        {links.map((link) => {
+          const active =
+            link.href === "/admin"
+              ? pathname === "/admin" || pathname.startsWith("/admin/service")
+              : pathname === link.href;
+
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={`px-4 py-3 rounded-xl transition ${
+                active
+                  ? "bg-[#394867] text-white font-semibold"
+                  : "text-white/80 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              {link.label}
+            </Link>
+          );
+        })}
       </nav>
     </aside>
   );

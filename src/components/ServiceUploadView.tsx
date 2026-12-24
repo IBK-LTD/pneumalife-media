@@ -33,10 +33,10 @@ export default function ServiceUploadView({
   const [loaded, setLoaded] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const folderInputRef = useRef<HTMLInputElement>(null);
   const faceapiRef = useRef<typeof import("@vladmandic/face-api") | null>(null);
   const modelsRef = useRef(false);
 
-  // 1. Load service state + existing photos
   useEffect(() => {
     async function load() {
       const { data: service } = await supabase
@@ -57,7 +57,6 @@ export default function ServiceUploadView({
     load();
   }, [serviceId]);
 
-  // 2. Load face-api models in the background
   useEffect(() => {
     let cancelled = false;
     async function loadModels() {
@@ -75,6 +74,42 @@ export default function ServiceUploadView({
       cancelled = true;
     };
   }, []);
+
+  async function collectFilesFromDataTransfer(dt: DataTransfer): Promise<File[]> {
+    const files: File[] = [];
+    const items = Array.from(dt.items || []);
+    const entries = items
+      .map((item) => (item.webkitGetAsEntry ? item.webkitGetAsEntry() : null))
+      .filter((e): e is FileSystemEntry => !!e);
+
+    async function readEntry(entry: FileSystemEntry) {
+      if (entry.isFile) {
+        const file = await new Promise<File>((resolve, reject) =>
+          (entry as FileSystemFileEntry).file(resolve, reject)
+        );
+        if (file.type.startsWith("image/")) files.push(file);
+      } else if (entry.isDirectory) {
+        const reader = (entry as FileSystemDirectoryEntry).createReader();
+        const readAll = (): Promise<FileSystemEntry[]> =>
+          new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+
+        let batch: FileSystemEntry[] = [];
+        do {
+          batch = await readAll();
+          for (const child of batch) await readEntry(child);
+        } while (batch.length > 0);
+      }
+    }
+
+    if (entries.length) {
+      for (const entry of entries) await readEntry(entry);
+    } else {
+      for (const f of Array.from(dt.files)) {
+        if (f.type.startsWith("image/")) files.push(f);
+      }
+    }
+    return files;
+  }
 
   function addFiles(fileList: FileList | null) {
     if (!fileList) return;
@@ -109,7 +144,6 @@ export default function ServiceUploadView({
     setPublished(next);
   }
 
-  // 3. Compress, upload, detect faces
   async function processSelected() {
     if (!selected.length || processing) return;
     if (!modelsRef.current || !faceapiRef.current) {
@@ -126,7 +160,6 @@ export default function ServiceUploadView({
     for (let i = 0; i < selected.length; i++) {
       const item = selected[i];
       try {
-        // Compress to max 1600px JPEG
         const bitmap = await createImageBitmap(item.file);
         const maxW = 1600;
         const scale = Math.min(1, maxW / bitmap.width);
@@ -140,7 +173,6 @@ export default function ServiceUploadView({
           canvas.toBlob((b) => res(b!), "image/jpeg", 0.75)
         );
 
-        // Detect all faces in the compressed image
         const detections = await faceapi
           .detectAllFaces(
             canvas,
@@ -152,7 +184,6 @@ export default function ServiceUploadView({
           .withFaceLandmarks()
           .withFaceDescriptors();
 
-        // Upload compressed image
         const fileName = `${serviceId}/${crypto.randomUUID()}.jpg`;
         const { error: uploadError } = await supabase.storage
           .from("service-photos")
@@ -160,12 +191,10 @@ export default function ServiceUploadView({
 
         if (uploadError) throw uploadError;
 
-        // Public URL for viewing
         const { data: urlData } = supabase.storage
           .from("service-photos")
           .getPublicUrl(fileName);
 
-        // Save photo row
         const { data: photoRow, error: photoError } = await supabase
           .from("photos")
           .insert({
@@ -177,7 +206,6 @@ export default function ServiceUploadView({
 
         if (photoError || !photoRow) throw photoError;
 
-        // Save face rows (if any)
         if (detections.length) {
           const faceRows = detections.map((d) => ({
             photo_id: photoRow.id,
@@ -192,14 +220,8 @@ export default function ServiceUploadView({
 
         setExistingPhotos((prev) => [...prev, photoRow]);
         URL.revokeObjectURL(item.previewUrl);
-            } catch (err: any) {
-        console.error(
-          "Failed on",
-          item.file.name,
-          err?.message || JSON.stringify(err),
-          err?.statusCode || "",
-          err?.error || ""
-        );
+      } catch (err) {
+        console.error("Failed on", item.file.name, err);
         remaining.push(item);
       }
       setProgress({ done: i + 1, total: selected.length });
@@ -209,16 +231,67 @@ export default function ServiceUploadView({
     setProcessing(false);
   }
 
+  async function deleteExistingPhoto(photo: ExistingPhoto) {
+    if (!confirm("Delete this photo and its faces?")) return;
+
+    const marker = "/service-photos/";
+    const idx = photo.image_path.indexOf(marker);
+    const filePath =
+      idx >= 0 ? photo.image_path.slice(idx + marker.length) : null;
+
+    if (filePath) {
+      const { error: storageError } = await supabase.storage
+        .from("service-photos")
+        .remove([filePath]);
+      if (storageError) {
+        console.error("Storage delete failed:", storageError);
+      }
+    }
+
+    const { error } = await supabase
+      .from("photos")
+      .delete()
+      .eq("id", photo.id);
+    if (error) {
+      console.error(error);
+      alert("Delete failed");
+      return;
+    }
+    setExistingPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+  }
+
   if (!loaded) {
     return <div className="p-10 text-slate-500">Loading service...</div>;
   }
 
   return (
     <div className="p-10 overflow-y-auto flex-1">
-      {/* Header */}
+      <div className="mb-6">
+        <Link
+          href="/admin"
+          className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white border border-[#9BA4B5]/40 text-[#212A3E] hover:bg-[#E2E9EF] transition"
+          aria-label="Back to services"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M19 12H5" />
+            <path d="m12 19-7-7 7-7" />
+          </svg>
+        </Link>
+      </div>
+
       <div className="flex items-start justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-4xl font-serif text-[#0A192F]">
+          <h1 className="text-4xl font-bold text-[#212A3E]">
             {title}, {date}
           </h1>
           <p className="text-slate-500 mt-1">
@@ -231,39 +304,45 @@ export default function ServiceUploadView({
         <div className="flex gap-3 shrink-0">
           <Link
             href="/admin/qr"
-            className="bg-white text-[#0A192F] font-semibold px-6 py-3 rounded-full border border-slate-200 hover:bg-slate-50 transition"
+            className="bg-white text-[#212A3E] font-semibold px-6 py-3 rounded-full border border-[#9BA4B5]/40 hover:bg-slate-50 transition"
           >
             Show QR code
           </Link>
           <button
             type="button"
             onClick={togglePublish}
-            className="bg-[#0A192F] text-white font-semibold px-6 py-3 rounded-full hover:bg-[#132a4d] transition"
+            className="bg-[#212A3E] text-white font-semibold px-6 py-3 rounded-full hover:bg-[#2d364a] transition"
           >
             {published ? "Unpublish" : "Publish photos"}
           </button>
         </div>
       </div>
 
-      {/* Dropzone */}
       <div
         onDragOver={(e) => {
           e.preventDefault();
           setIsDragging(true);
         }}
         onDragLeave={() => setIsDragging(false)}
-        onDrop={(e) => {
+        onDrop={async (e) => {
           e.preventDefault();
           setIsDragging(false);
-          addFiles(e.dataTransfer.files);
+          const files = await collectFilesFromDataTransfer(e.dataTransfer);
+          const newPhotos: SelectedPhoto[] = files.map((file) => ({
+            id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
+            file,
+            previewUrl: URL.createObjectURL(file),
+          }));
+          setSelected((prev) => [...prev, ...newPhotos]);
         }}
         className={`border-2 border-dashed rounded-2xl bg-white py-14 flex flex-col items-center justify-center mb-8 transition ${
-          isDragging ? "border-[#0A192F] bg-[#EAE6DC]" : "border-[#C49A45]"
+          isDragging ? "border-[#212A3E] bg-[#E2E9EF]" : "border-[#394867]"
         }`}
       >
-        <p className="text-2xl font-serif text-[#0A192F] mb-5">
-          Drop service photos here
+        <p className="text-2xl font-bold text-[#212A3E] mb-5">
+          Drop service photos or a folder here
         </p>
+
         <input
           ref={fileInputRef}
           type="file"
@@ -272,51 +351,69 @@ export default function ServiceUploadView({
           className="hidden"
           onChange={(e) => addFiles(e.target.files)}
         />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="bg-[#C49A45] text-[#0A192F] font-semibold px-8 py-3 rounded-full hover:brightness-95 transition"
-        >
-          Choose photos
-        </button>
+
+        <input
+          ref={folderInputRef}
+          type="file"
+          // @ts-expect-error webkitdirectory is supported in browsers but not typed
+          webkitdirectory=""
+          multiple
+          className="hidden"
+          onChange={(e) => addFiles(e.target.files)}
+        />
+
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="bg-[#394867] text-white font-semibold px-8 py-3 rounded-full hover:brightness-95 transition"
+          >
+            Choose photos
+          </button>
+          <button
+            type="button"
+            onClick={() => folderInputRef.current?.click()}
+            className="bg-white text-[#212A3E] border border-[#9BA4B5]/40 font-semibold px-8 py-3 rounded-full hover:bg-slate-50 transition"
+          >
+            Choose folder
+          </button>
+        </div>
       </div>
 
-      {/* Selected photos waiting to upload */}
       {selected.length > 0 && !processing && (
         <div className="mb-8">
           <div className="flex justify-between items-center mb-2">
-            <p className="font-semibold text-[#0A192F]">
+            <p className="font-semibold text-[#212A3E]">
               Ready to upload & find faces
             </p>
             <p className="text-sm text-slate-500">{selected.length} photos</p>
           </div>
-          <div className="h-3 bg-[#EAE6DC] rounded-full overflow-hidden mb-4">
-            <div className="h-full bg-[#C49A45]" style={{ width: "100%" }} />
+          <div className="h-3 bg-[#E2E9EF] rounded-full overflow-hidden mb-4">
+            <div className="h-full bg-[#394867]" style={{ width: "100%" }} />
           </div>
           <button
             type="button"
             onClick={processSelected}
-            className="bg-[#0A192F] text-white font-semibold px-6 py-3 rounded-full hover:bg-[#132a4d] transition"
+            className="bg-[#212A3E] text-white font-semibold px-6 py-3 rounded-full hover:bg-[#2d364a] transition"
           >
             Upload & Find Faces
           </button>
         </div>
       )}
 
-      {/* Progress */}
       {processing && (
         <div className="mb-8">
           <div className="flex justify-between items-center mb-2">
-            <p className="font-semibold text-[#0A192F]">
+            <p className="font-semibold text-[#212A3E]">
               Uploading and finding faces
             </p>
             <p className="text-sm text-slate-500">
               {progress.done} of {progress.total}
             </p>
           </div>
-          <div className="h-3 bg-[#EAE6DC] rounded-full overflow-hidden">
+          <div className="h-3 bg-[#E2E9EF] rounded-full overflow-hidden">
             <div
-              className="h-full bg-[#C49A45] rounded-full transition-all"
+              className="h-full bg-[#394867] rounded-full transition-all"
               style={{
                 width: `${(progress.done / Math.max(1, progress.total)) * 100}%`,
               }}
@@ -325,17 +422,16 @@ export default function ServiceUploadView({
         </div>
       )}
 
-      {/* Existing uploaded photos */}
       {existingPhotos.length > 0 && (
         <div className="mb-8">
-          <p className="font-semibold text-[#0A192F] mb-3">
+          <p className="font-semibold text-[#212A3E] mb-3">
             Uploaded photos ({existingPhotos.length})
           </p>
           <div className="grid grid-cols-5 gap-4">
             {existingPhotos.map((photo) => (
               <div
                 key={photo.id}
-                className="aspect-square rounded-2xl overflow-hidden relative group bg-[#EAE6DC]"
+                className="aspect-square rounded-2xl overflow-hidden relative group bg-[#E2E9EF]"
               >
                 <img
                   src={photo.image_path}
@@ -344,22 +440,8 @@ export default function ServiceUploadView({
                 />
                 <button
                   type="button"
-                  onClick={async () => {
-                    if (!confirm("Delete this photo and its faces?")) return;
-                    const { error } = await supabase
-                      .from("photos")
-                      .delete()
-                      .eq("id", photo.id);
-                    if (error) {
-                      console.error(error);
-                      alert("Delete failed");
-                      return;
-                    }
-                    setExistingPhotos((prev) =>
-                      prev.filter((p) => p.id !== photo.id)
-                    );
-                  }}
-                  className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/90 text-[#0A192F] text-xs font-bold shadow flex items-center justify-center hover:bg-white transition"
+                  onClick={() => deleteExistingPhoto(photo)}
+                  className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/90 text-[#212A3E] text-xs font-bold shadow flex items-center justify-center hover:bg-white transition"
                   aria-label="Remove photo"
                 >
                   ✕
@@ -370,17 +452,16 @@ export default function ServiceUploadView({
         </div>
       )}
 
-      {/* Selected photo previews */}
       {selected.length > 0 && (
         <div>
-          <p className="font-semibold text-[#0A192F] mb-3">
+          <p className="font-semibold text-[#212A3E] mb-3">
             Selected (not uploaded yet)
           </p>
           <div className="grid grid-cols-5 gap-4">
             {selected.map((photo) => (
               <div
                 key={photo.id}
-                className="aspect-square rounded-2xl overflow-hidden relative group bg-[#EAE6DC]"
+                className="aspect-square rounded-2xl overflow-hidden relative group bg-[#E2E9EF]"
               >
                 <img
                   src={photo.previewUrl}
@@ -390,7 +471,7 @@ export default function ServiceUploadView({
                 <button
                   type="button"
                   onClick={() => removeSelected(photo.id)}
-                  className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/90 text-[#0A192F] text-xs font-bold shadow flex items-center justify-center hover:bg-white transition"
+                  className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/90 text-[#212A3E] text-xs font-bold shadow flex items-center justify-center hover:bg-white transition"
                   aria-label="Remove photo"
                 >
                   ✕

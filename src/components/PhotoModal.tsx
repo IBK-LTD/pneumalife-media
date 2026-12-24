@@ -37,14 +37,14 @@ export default function PhotoModal({
           <button
             type="button"
             onClick={download}
-            className="flex-1 bg-[#C49A45] text-[#0A192F] font-semibold py-3 rounded-full"
+            className="flex-1 bg-[#394867] text-white font-semibold py-3 rounded-full"
           >
             Download photo
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 bg-[#EAE6DC] text-[#0A192F] font-semibold py-3 rounded-full"
+            className="flex-1 bg-[#E2E9EF] text-[#212A3E] font-semibold py-3 rounded-full"
           >
             Close
           </button>

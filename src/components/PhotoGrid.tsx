@@ -5,7 +5,7 @@ type PhotoItem = {
   bg?: string;
 };
 
-const FALLBACK_BG = ["#DCE4EC", "#EFE7D6", "#E2E2DE"];
+const FALLBACK_BG = ["#DCE5EE", "#E6EDF4", "#D4DEE8"];
 
 export default function PhotoGrid({
   photos = [],
@@ -39,7 +39,7 @@ export default function PhotoGrid({
           key={photo.id}
           type="button"
           onClick={() => onTap && onTap(photo)}
-          className="aspect-square rounded-2xl overflow-hidden flex items-center justify-center text-sm text-[#0A192F]/80 transition active:scale-95"
+          className="aspect-square rounded-2xl overflow-hidden flex items-center justify-center text-sm text-[#212A3E]/80 transition active:scale-95"
           style={{ backgroundColor: photo.bg || FALLBACK_BG[i % 3] }}
         >
           {photo.url ? (

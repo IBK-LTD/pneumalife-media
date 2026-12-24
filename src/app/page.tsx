@@ -84,7 +84,7 @@ export default function MemberPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F5F0] pb-16 w-full">
+    <main className="min-h-screen bg-[#F1F6F9] pb-16 w-full">
       <div className="max-w-6xl mx-auto">
         <MemberHeader
           title={service?.title || "No service yet"}
@@ -97,8 +97,8 @@ export default function MemberPage() {
             onClick={() => setTab("all")}
             className={`flex-1 py-3 rounded-full font-semibold text-sm transition whitespace-nowrap ${
               tab === "all"
-                ? "bg-[#0A192F] text-white"
-                : "bg-white text-[#0A192F]"
+                ? "bg-[#212A3E] text-white"
+                : "bg-white text-[#212A3E]"
             }`}
           >
             All photos
@@ -108,8 +108,8 @@ export default function MemberPage() {
             onClick={openMine}
             className={`flex-1 py-3 rounded-full font-semibold text-sm transition whitespace-nowrap ${
               tab === "mine"
-                ? "bg-[#0A192F] text-white"
-                : "bg-white text-[#0A192F]"
+                ? "bg-[#212A3E] text-white"
+                : "bg-white text-[#212A3E]"
             }`}
           >
             Find my photos
@@ -198,7 +198,7 @@ export default function MemberPage() {
 
         {tab === "mine" && !scanning && matches && (
           <div className="mt-6 px-4 sm:px-8">
-            <h2 className="text-2xl font-serif mb-4 text-[#0A192F]">
+            <h2 className="text-2xl font-bold mb-4 text-[#212A3E]">
               We found {matches.length} photos of you
             </h2>
             <div className="max-w-2xl">
@@ -213,14 +213,14 @@ export default function MemberPage() {
               <button
                 type="button"
                 onClick={() => downloadAll(matches)}
-                className="flex-[2] bg-[#C49A45] text-[#0A192F] font-semibold py-3.5 rounded-full"
+                className="flex-[2] bg-[#394867] text-white font-semibold py-3.5 rounded-full"
               >
                 Download all
               </button>
               <button
                 type="button"
                 onClick={() => setScanning(true)}
-                className="flex-1 bg-white text-[#0A192F] font-semibold py-3.5 rounded-full"
+                className="flex-1 bg-white text-[#212A3E] font-semibold py-3.5 rounded-full"
               >
                 Scan again
               </button>
