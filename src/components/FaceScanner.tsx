@@ -57,7 +57,7 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
     };
   }, []);
 
-    async function handleScan() {
+      async function handleScan() {
     const faceapi = faceapiRef.current;
     if (!videoRef.current || !modelsReady || !faceapi) return;
 
@@ -74,7 +74,6 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
     setStatus("Scanning...");
 
     try {
-      // Race the detection against a 6-second timeout so it never hangs
       const detectionPromise = faceapi
         .detectAllFaces(
           videoRef.current,
@@ -84,14 +83,19 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
           })
         )
         .withFaceLandmarks()
-        .withFaceDescriptors();
+        .withFaceDescriptors() as unknown as Promise<any[]>;
 
-            const detections = await Promise.race([
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error("timeout")), 10000);
+      });
+
+      const detections = await Promise.race([
         detectionPromise,
-        new Promise<never>((_, reject: (reason?: unknown) => void) =>
-          setTimeout(() => reject(new Error("timeout")), 6000)
-        ),
-      ]);
+        timeoutPromise,
+      ]).finally(() => {
+        if (timeoutId) clearTimeout(timeoutId);
+      });
 
       if (!detections.length) {
         setStatus("No face found. Try better lighting.");

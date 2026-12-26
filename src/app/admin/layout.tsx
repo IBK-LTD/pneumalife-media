@@ -15,9 +15,9 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="h-screen flex bg-[#F1F6F9] overflow-hidden">
+    <div className="min-h-screen md:h-screen md:flex md:overflow-hidden bg-[#F1F6F9]">
       <AdminSidebar />
-      <main className="flex-1 overflow-y-auto">{children}</main>
+      <main className="flex-1 md:overflow-y-auto">{children}</main>
     </div>
   );
 }

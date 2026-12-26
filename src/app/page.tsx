@@ -147,6 +147,8 @@ export default function MemberPage() {
                   return;
                 }
 
+                
+
                 const { data: faces, error } = await supabase
                   .from("faces")
                   .select("photo_id, descriptor")
@@ -159,7 +161,7 @@ export default function MemberPage() {
                   return;
                 }
 
-                function euclideanDistance(a: number[], b: number[]) {
+                  function euclideanDistance(a: number[], b: number[]) {
                   let sum = 0;
                   for (let i = 0; i < a.length; i++) {
                     const diff = a[i] - b[i];
@@ -168,18 +170,37 @@ export default function MemberPage() {
                   return Math.sqrt(sum);
                 }
 
-                const THRESHOLD = 0.55;
-                const matchedPhotoIds = new Set<string>();
+                console.log(
+                  "Selfie vs faces distances:",
+                  faces.map((f) => ({
+                    photo_id: f.photo_id,
+                    dist: euclideanDistance(descriptor, f.descriptor as number[]),
+                  }))
+                );
 
-                for (const face of faces) {
-                  const dist = euclideanDistance(
-                    descriptor,
-                    face.descriptor as number[]
-                  );
-                  if (dist < THRESHOLD) {
-                    matchedPhotoIds.add(face.photo_id);
-                  }
-                }
+                
+
+                const THRESHOLD = 0.48;
+
+                const scored = faces
+                  .map((face) => ({
+                    photo_id: face.photo_id,
+                    distance: euclideanDistance(
+                      descriptor,
+                      face.descriptor as number[]
+                    ),
+                  }))
+                  .filter((x) => x.distance < THRESHOLD)
+                  .sort((a, b) => a.distance - b.distance);
+
+                const best = scored[0]?.distance ?? 1;
+                const confident = scored.filter(
+                  (x) => x.distance <= Math.min(THRESHOLD, best + 0.08)
+                );
+
+                const matchedPhotoIds = new Set<string>(
+                  confident.map((x) => x.photo_id)
+                );
 
                 const matchedPhotos = photos.filter((p) =>
                   matchedPhotoIds.has(p.id)

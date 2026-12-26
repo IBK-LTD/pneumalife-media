@@ -261,11 +261,11 @@ export default function ServiceUploadView({
   }
 
   if (!loaded) {
-    return <div className="p-10 text-slate-500">Loading service...</div>;
+    return <div className="p-4 sm:p-10 text-slate-500">Loading service...</div>;
   }
 
   return (
-    <div className="p-10 overflow-y-auto flex-1">
+    <div className="p-4 sm:p-6 md:p-10 overflow-y-auto flex-1">
       <div className="mb-6">
         <Link
           href="/admin"
@@ -289,9 +289,9 @@ export default function ServiceUploadView({
         </Link>
       </div>
 
-      <div className="flex items-start justify-between gap-4 mb-8">
+      <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-4xl font-bold text-[#212A3E]">
+          <h1 className="text-2xl sm:text-4xl font-bold text-[#212A3E]">
             {title}, {date}
           </h1>
           <p className="text-slate-500 mt-1">
@@ -301,17 +301,17 @@ export default function ServiceUploadView({
           </p>
         </div>
 
-        <div className="flex gap-3 shrink-0">
+        <div className="flex flex-wrap gap-3 shrink-0">
           <Link
             href="/admin/qr"
-            className="bg-white text-[#212A3E] font-semibold px-6 py-3 rounded-full border border-[#9BA4B5]/40 hover:bg-slate-50 transition"
+            className="bg-white text-[#212A3E] font-semibold px-5 sm:px-6 py-2.5 sm:py-3 rounded-full border border-[#9BA4B5]/40 hover:bg-slate-50 transition text-sm sm:text-base"
           >
             Show QR code
           </Link>
           <button
             type="button"
             onClick={togglePublish}
-            className="bg-[#212A3E] text-white font-semibold px-6 py-3 rounded-full hover:bg-[#2d364a] transition"
+            className="bg-[#212A3E] text-white font-semibold px-5 sm:px-6 py-2.5 sm:py-3 rounded-full hover:bg-[#2d364a] transition text-sm sm:text-base"
           >
             {published ? "Unpublish" : "Publish photos"}
           </button>
@@ -335,11 +335,11 @@ export default function ServiceUploadView({
           }));
           setSelected((prev) => [...prev, ...newPhotos]);
         }}
-        className={`border-2 border-dashed rounded-2xl bg-white py-14 flex flex-col items-center justify-center mb-8 transition ${
+        className={`border-2 border-dashed rounded-2xl bg-white py-8 sm:py-14 px-4 flex flex-col items-center justify-center mb-8 transition ${
           isDragging ? "border-[#212A3E] bg-[#E2E9EF]" : "border-[#394867]"
         }`}
       >
-        <p className="text-2xl font-bold text-[#212A3E] mb-5">
+        <p className="text-xl sm:text-2xl font-bold text-[#212A3E] mb-5 text-center">
           Drop service photos or a folder here
         </p>
 
@@ -355,25 +355,25 @@ export default function ServiceUploadView({
         <input
           ref={folderInputRef}
           type="file"
-        
+          
           webkitdirectory=""
           multiple
           className="hidden"
           onChange={(e) => addFiles(e.target.files)}
         />
 
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3 justify-center">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="bg-[#394867] text-white font-semibold px-8 py-3 rounded-full hover:brightness-95 transition"
+            className="bg-[#394867] text-white font-semibold px-6 sm:px-8 py-3 rounded-full hover:brightness-95 transition"
           >
             Choose photos
           </button>
           <button
             type="button"
             onClick={() => folderInputRef.current?.click()}
-            className="bg-white text-[#212A3E] border border-[#9BA4B5]/40 font-semibold px-8 py-3 rounded-full hover:bg-slate-50 transition"
+            className="bg-white text-[#212A3E] border border-[#9BA4B5]/40 font-semibold px-6 sm:px-8 py-3 rounded-full hover:bg-slate-50 transition"
           >
             Choose folder
           </button>
@@ -427,7 +427,7 @@ export default function ServiceUploadView({
           <p className="font-semibold text-[#212A3E] mb-3">
             Uploaded photos ({existingPhotos.length})
           </p>
-          <div className="grid grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
             {existingPhotos.map((photo) => (
               <div
                 key={photo.id}
@@ -457,7 +457,7 @@ export default function ServiceUploadView({
           <p className="font-semibold text-[#212A3E] mb-3">
             Selected (not uploaded yet)
           </p>
-          <div className="grid grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
             {selected.map((photo) => (
               <div
                 key={photo.id}

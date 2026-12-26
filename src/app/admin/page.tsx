@@ -132,7 +132,7 @@ export default function AdminServicesPage() {
   }
 
   return (
-    <div className="p-10">
+    <div className="p-4 sm:p-6 md:p-10">
       {oldServices.length > 0 && (
         <div className="mb-6 bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl px-5 py-4">
           <p className="font-semibold mb-1">Storage cleanup reminder</p>
@@ -144,9 +144,9 @@ export default function AdminServicesPage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
-          <h1 className="text-4xl font-bold text-[#212A3E]">Services</h1>
+          <h1 className="text-2xl sm:text-4xl font-bold text-[#212A3E]">Services</h1>
           <p className="text-slate-500 mt-1">Manage photos for each service</p>
         </div>
         <button
@@ -163,7 +163,7 @@ export default function AdminServicesPage() {
           onSubmit={createService}
           className="bg-white rounded-2xl p-6 mb-8 border border-[#9BA4B5]/40 flex flex-col sm:flex-row gap-4 items-end"
         >
-          <div className="flex-1">
+          <div className="flex-1 w-full">
             <label className="block text-sm font-medium mb-1">Title</label>
             <input
               value={title}
@@ -172,7 +172,7 @@ export default function AdminServicesPage() {
               placeholder="Sunday Service"
             />
           </div>
-          <div className="flex-1">
+          <div className="flex-1 w-full">
             <label className="block text-sm font-medium mb-1">Date</label>
             <input
               type="date"
@@ -185,7 +185,7 @@ export default function AdminServicesPage() {
           <button
             type="submit"
             disabled={creating}
-            className="bg-[#394867] text-white font-semibold px-6 py-2.5 rounded-full disabled:opacity-50"
+            className="bg-[#394867] text-white font-semibold px-6 py-2.5 rounded-full disabled:opacity-50 w-full sm:w-auto"
           >
             {creating ? "Creating..." : "Create"}
           </button>
@@ -205,10 +205,10 @@ export default function AdminServicesPage() {
           {services.map((s) => (
             <div
               key={s.id}
-              className="bg-white rounded-2xl px-6 py-5 flex items-center justify-between border border-[#9BA4B5]/40 hover:border-[#394867] transition"
+              className="bg-white rounded-2xl px-4 sm:px-6 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border border-[#9BA4B5]/40 hover:border-[#394867] transition"
             >
               <Link href={`/admin/service/${s.id}`} className="flex-1">
-                <p className="text-lg font-bold text-[#212A3E]">
+                <p className="text-base sm:text-lg font-bold text-[#212A3E]">
                   {s.title}, {formatDate(s.service_date)}
                 </p>
               </Link>
