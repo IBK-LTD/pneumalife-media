@@ -57,7 +57,7 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
     };
   }, []);
 
-      async function handleScan() {
+  async function handleScan() {
     const faceapi = faceapiRef.current;
     if (!videoRef.current || !modelsReady || !faceapi) return;
 
@@ -83,7 +83,7 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
           })
         )
         .withFaceLandmarks()
-        .withFaceDescriptors() as unknown as Promise<any[]>;
+        .withFaceDescriptors();
 
       let timeoutId: ReturnType<typeof setTimeout> | undefined;
       const timeoutPromise = new Promise<never>((_, reject) => {
@@ -97,12 +97,12 @@ export default function FaceScanner({ onDone, onCancel }: Props) {
         if (timeoutId) clearTimeout(timeoutId);
       });
 
-      if (!detections.length) {
+      if (!detections || !detections.length) {
         setStatus("No face found. Try better lighting.");
         return;
       }
 
-      const descriptor = Array.from(detections[0].descriptor);
+      const descriptor: number[] = Array.from(detections[0].descriptor);
       streamRef.current?.getTracks().forEach((t) => t.stop());
       onDone(descriptor);
     } catch (err) {
